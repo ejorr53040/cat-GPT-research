@@ -8,6 +8,8 @@ Index of the deployment notes and the decisions they imply. Citations are in the
 | [vllm-gpt-oss-120b.md](vllm-gpt-oss-120b.md) | Model facts, memory sizing, kernels per VACC GPU, fine-tune formats, `vllm serve` flags, Apptainer, sbatch sketch |
 | [test-box.md](test-box.md) | Local RTX 3070 (8 GB) test box (2026-11-20): Rocky 9, NVIDIA driver, Apptainer 1.3.4, vLLM SIF + stand-in LoRA, llama.cpp gpt-oss-20b, single-node Slurm 25.11.2, nginx/valkey gateway side; install + verify steps per component |
 | [flask-gateway-and-security.md](flask-gateway-and-security.md) | vLLM endpoint exposure, security advisories, API-key design, SSE streaming through gunicorn/nginx, gateway placement, code sketch, checklist |
+| [element-catalog.md](element-catalog.md) | Data dictionary: every diagram node, edge, process and data object, with location, ownership, invariants, field-level shapes, and gaps |
+| [top-level-analysis.md](top-level-analysis.md) | Hop-by-hop data transitions on the request path, structural weak points, failure-mode tables, diagram gaps, test-box experiments |
 
 ## Target architecture
 
