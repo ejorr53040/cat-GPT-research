@@ -1,0 +1,33 @@
+name: staging
+
+# Runs on the self-hosted runner on testbox (labels: self-hosted, testbox).
+on:
+  push:
+    branches: [staging]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: staging
+
+jobs:
+  deploy:
+    runs-on: [self-hosted, testbox]
+    environment: staging
+    steps:
+      - uses: actions/checkout@v4
+      - name: Deploy serve scripts to ~/scratch
+        run: install -m 755 gpt-oss-deployment/test-box-files/scripts/*.sh "$HOME/scratch/"
+      # ponytail: root-owned /etc configs are only drift-checked, not installed; add sudo install + nginx -t/sshd -t/reload once the runner has scoped sudo
+      - name: Check /etc configs match the branch
+        run: |
+          d=gpt-oss-deployment/test-box-files
+          rc=0
+          for p in slurm/slurm.conf:/etc/slurm/slurm.conf slurm/gres.conf:/etc/slurm/gres.conf \
+                   slurm/cgroup.conf:/etc/slurm/cgroup.conf nginx/catgpt.conf:/etc/nginx/conf.d/catgpt.conf; do
+            diff -u "/${p#*:}" "$d/${p%%:*}" || { echo "::error::drift: ${p#*:}"; rc=1; }
+          done
+          exit $rc
+      - name: Smoke-check services
+        run: systemctl is-active slurmctld slurmd nginx
