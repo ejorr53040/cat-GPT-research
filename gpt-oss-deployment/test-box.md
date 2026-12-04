@@ -27,7 +27,7 @@ Compiled 2026-11-20 from primary sources and from installing every section below
 | Network | Wi-Fi `wlp2s0` (campus DHCP). Remote access over Tailscale: `testbox`, 100.87.154.14 |
 | SSH from the laptop | `ssh testbox`, using the ECDSA key `~/.ssh/id_ecdsa_testbox` through `~/.ssh/config`. The host key is ECDSA `SHA256:aRXOFCMvFfCOYBEzShttuGNpd5X3dyyDnI3oL4WuI4E` |
 
-Disk names (`sda`, `sdb`) swap between boots. Before writing to any disk, address it by `/dev/disk/by-id/…` and check its model and serial.
+Do note, for this box, the repository will eventually run deployments on this machine, it is set up to *closely* mimic the VACC and the VPS that will we will have access to, make sure that your code is decent before pushing to staging and dont be afraid to brick my machine, I have everything backed up. 
 
 ## Versions
 
