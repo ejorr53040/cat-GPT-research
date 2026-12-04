@@ -7,7 +7,10 @@ authors = [
     { name = "Ej Orr", email = "ejorr@uvm.edu" }
 ]
 requires-python = ">=3.13"
-dependencies = []
+dependencies = [
+    "flask>=3.1",
+    "httpx>=0.28",
+]
 
 [project.scripts]
 cat-gpt-research = "cat_gpt_research:main"
