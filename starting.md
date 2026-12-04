@@ -62,30 +62,30 @@ cat-GPT serves gpt-oss-20b with vLLM on an ETS research VM (RTX A6000 48 GB) beh
 Pick whatever looks interesting and assign yourself the issue. Work through it with a coding agent: have it explain the parts you don't know yet (web servers, proxies, SSE), but check its claims against the docs and real measurements.
 
 **Get up to speed** (do these first)
-- [#3](../../issues/3) Trace one request end to end: laptop → VPN → nginx → gunicorn → Flask → vLLM, and the stream back
-- [#4](../../issues/4) Run the gateway stack locally against a local llama.cpp model
+- [#3](https://github.com/ejorr53040/cat-GPT-research/issues/3) Trace one request end to end: laptop → VPN → nginx → gunicorn → Flask → vLLM, and the stream back
+- [#4](https://github.com/ejorr53040/cat-GPT-research/issues/4) Run the gateway stack locally against a local llama.cpp model
 
 **Model serving and optimization**
-- [#5](../../issues/5) Benchmark the capacity of one A6000 at 1/10/30/50 concurrent streams
-- [#6](../../issues/6) Tune vLLM for a classroom workload (prefix caching, chunked prefill, context cap, reasoning effort)
+- [#5](https://github.com/ejorr53040/cat-GPT-research/issues/5) Benchmark the capacity of one A6000 at 1/10/30/50 concurrent streams
+- [#6](https://github.com/ejorr53040/cat-GPT-research/issues/6) Tune vLLM for a classroom workload (prefix caching, chunked prefill, context cap, reasoning effort)
 
 **Many users at once**
-- [#7](../../issues/7) Serve 50 open SSE streams without blocking (gunicorn gthread vs gevent)
-- [#8](../../issues/8) Cancel generation on client disconnect and timeout
+- [#7](https://github.com/ejorr53040/cat-GPT-research/issues/7) Serve 50 open SSE streams without blocking (gunicorn gthread vs gevent)
+- [#8](https://github.com/ejorr53040/cat-GPT-research/issues/8) Cancel generation on client disconnect and timeout
 
 **Secure login**
-- [#9](../../issues/9) Design and implement student login (per-student keys vs UVM SSO)
-- [#10](../../issues/10) Threat-model the gateway
+- [#9](https://github.com/ejorr53040/cat-GPT-research/issues/9) Design and implement student login (per-student keys vs UVM SSO)
+- [#10](https://github.com/ejorr53040/cat-GPT-research/issues/10) Threat-model the gateway
 
 **Network traffic**
-- [#11](../../issues/11) Lock down the network path on the research VM
-- [#12](../../issues/12) Make SSE streaming survive nginx under load
+- [#11](https://github.com/ejorr53040/cat-GPT-research/issues/11) Lock down the network path on the research VM
+- [#12](https://github.com/ejorr53040/cat-GPT-research/issues/12) Make SSE streaming survive nginx under load
 
 **Scheduling 30–50 students**
-- [#13](../../issues/13) Fair sharing: rate limits, quotas, concurrency cap, over-capacity behavior
-- [#14](../../issues/14) Class-time scheduling
-- [#15](../../issues/15) Live monitoring of the research VM
+- [#13](https://github.com/ejorr53040/cat-GPT-research/issues/13) Fair sharing: rate limits, quotas, concurrency cap, over-capacity behavior
+- [#14](https://github.com/ejorr53040/cat-GPT-research/issues/14) Class-time scheduling
+- [#15](https://github.com/ejorr53040/cat-GPT-research/issues/15) Live monitoring of the research VM
 
 **Frontend and usefulness**
-- [#16](../../issues/16) Basic chat frontend, until the real cat-GPT frontend lands
-- [#17](../../issues/17) Course defaults for the gateway
+- [#16](https://github.com/ejorr53040/cat-GPT-research/issues/16) Basic chat frontend, until the real cat-GPT frontend lands
+- [#17](https://github.com/ejorr53040/cat-GPT-research/issues/17) Course defaults for the gateway
