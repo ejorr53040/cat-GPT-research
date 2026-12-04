@@ -13,6 +13,8 @@ The diagram mixes four flows with different lifetimes. Most failures sit at the 
 | **Identity and metering** | key lifetime (months); quota windows (day/month) | key issuance → HMAC digest in key store → per-request lookup → reserve tokens → settle from `usage` | Key store drawn. **Gap:** the quota/rate store (valkey on the test box, T §9) and the admin/issuance path are missing |
 | **Artifacts** | per fine-tune release | HF Hub / Docker Hub → login node → GPFS (weights, adapter, SIF, tiktoken) → read at job start | Drawn (dotted). **Gap:** no versioning or rollback of adapter/SIF |
 
+The research-VM path (gpt-oss-20b on the VM's RTX A6000, `VL20` in the diagram, [README.md](README.md#research-vm-gpt-oss-20b-on-the-rtx-a6000)) has no tunnel and no Slurm, so the tunnel and serving-lifecycle failure modes below (§4.2, §4.3) don't apply to it. vLLM restarts and the edge, gateway, model and policy rows (§4.1, §4.4, §4.5) do. `[INFERENCE]`
+
 ## 2. Request path: data type at each hop
 
 ### 2.1 Inbound

@@ -54,13 +54,15 @@ Shape notation is TypeScript-like: `string`, `int`, `bytes[32]`, `T?` (optional)
 | `CL` | API clients | component | [§3.1](#31-cl--api-clients) | `K1` |
 | `HF` | Hugging Face Hub / Docker Hub | component | [§3.2](#32-hf--hugging-face-hub-and-docker-hub) | — |
 | `APR` | UVM approvals | actor | [§3.3](#33-apr--uvm-approvals) | — |
-| `CAMPUS` | UVM campus host | zone | [§2](#2-zones) | — |
+| `CAMPUS` | ETS research VM, RTX A6000 | zone | [§2](#2-zones) | — |
 | `NG` | nginx :443 TLS | component | [§3.4](#34-ng--nginx) | `K2` |
 | `GU` | gunicorn 127.0.0.1:8080 | component | [§3.5](#35-gu--gunicorn) | `K3` |
 | `FG` | Flask gateway | component | [§3.6](#36-fg--flask-gateway) | `K4`, `K6` (httpx inside it) |
 | `KS` | API key store | store | [§3.7](#37-ks--api-key-store) | `K5` |
 | `SEC` | secrets | store | [§3.8](#38-sec--gateway-secrets) | — |
 | `TUN` | ssh -N -L tunnel | component | [§3.9](#39-tun--ssh-tunnel-client-side) | `K7` |
+| `VL20` | vllm serve gpt-oss-20b (VM) | component | [§3.19](#319-vl20-w20--gpt-oss-20b-on-the-research-vm) | `K15` |
+| `W20` | VM disk | store | [§3.19](#319-vl20-w20--gpt-oss-20b-on-the-research-vm) | — |
 | `VACC` | VACC | zone | [§2](#2-zones) | — |
 | `LOGIN` | login.vacc.uvm.edu :22 | component | [§3.10](#310-login--vacc-login-node-jump-host) | part of `K7` |
 | `SLURM` | Slurm nvgpu | component | [§3.11](#311-slurm--slurm-on-vacc) | `K8` |
@@ -75,7 +77,7 @@ Shape notation is TypeScript-like: `string`, `int`, `bytes[32]`, `T?` (optional)
 | `FT` | fine-tune format? | decision | [§3.18](#318-ft-g1-g4--fine-tune-format-decision) | — |
 | `G1` | 1x H200 TP1 | decision outcome | [§3.18](#318-ft-g1-g4--fine-tune-format-decision) | — |
 | `G4` | 4x H200 TP4 | decision outcome | [§3.18](#318-ft-g1-g4--fine-tune-format-decision) | — |
-| `GUIDE` | Component guide frame | legend | `K1`–`K14` restate the nodes above, each with a doc link | — |
+| `GUIDE` | Component guide frame | legend | `K1`–`K15` restate the nodes above, each with a doc link | — |
 
 ### Not in the graph (Gap)
 
@@ -92,7 +94,7 @@ Shape notation is TypeScript-like: `string`, `int`, `bytes[32]`, `T?` (optional)
 
 ### Edges
 
-`E1`–`E20` are numbered in source order. Each one's data is in [§6](#6-edges).
+`E1`–`E23` are numbered in source order. Each one's data is in [§6](#6-edges).
 
 ### Data objects
 
@@ -105,7 +107,7 @@ Shape notation is TypeScript-like: `string`, `int`, `bytes[32]`, `T?` (optional)
 | Zone (graph ID) | Trust boundary | Operator | Contains | Notes |
 | --- | --- | --- | --- | --- |
 | `OUT` Outside | Untrusted | Clients, Upstream, UVM offices | `CL`, `HF`, `APR` | Anything from here is validated before use |
-| `CAMPUS` UVM campus host | Project-trusted. Reachable from the internet only via `NG` | SAA/ETS (host), Project (app) | `NG`, `GU`, `FG`, `KS`, `SEC`, `TUN` (plus `X1`, `X3`–`X5`, `X8`) | Two candidates: an **ETS research VM** (RHEL 8/9, free faculty VM: 12 cores, 48 GB RAM, 100 GB) or **Silk** (S). **Finding:** Silk runs Python apps under NGINX Unit, and apps "cannot be started as a service that directly listens for network requests" (S). So on Silk, `NG`/`GU` become NGINX Unit, and a long-running `TUN` process is doubtful. The diagram as drawn fits a research VM |
+| `CAMPUS` UVM campus host | Project-trusted. Reachable from the internet only via `NG` | SAA/ETS (host), Project (app) | `NG`, `GU`, `FG`, `KS`, `SEC`, `TUN`, `VL20`, `W20` (plus `X1`, `X3`–`X5`, `X8`) | Two candidates: an **ETS research VM** (RHEL 8/9, free faculty VM: 12 cores, 48 GB RAM, 100 GB) or **Silk** (S). **Finding:** Silk runs Python apps under NGINX Unit, and apps "cannot be started as a service that directly listens for network requests" (S). So on Silk, `NG`/`GU` become NGINX Unit, and a long-running `TUN` process is doubtful. The diagram as drawn fits a research VM |
 | `VACC` | VACC-administered. Multi-user | VACC | `LOGIN`, `SLURM`, `NODE`, `GPFS` | Project has only user rights |
 | `NODE` GPU node, Slurm job | Shared with other users' jobs unless `--exclusive` (G §6) | VACC (node), Project (job) | `APP`, `VL`, `UDS`, `TMP` | Exists only while the job runs. The node name changes per job |
 | `GPFS` | Group-readable PI space, backed up; scratch not backed up | VACC (FS), Project (data) | `W`, `SC` | Mounted on login and compute nodes |
@@ -457,6 +459,17 @@ Shape notation is TypeScript-like: `string`, `int`, `bytes[32]`, `T?` (optional)
 - **Invariant:** The decision flows one way: `FT` → Slurm request (`E20`) → vLLM flags. Changing it means changing the job script, the GPU constraint and the relay cost together.
 
 ---
+
+### 3.19 `VL20`, `W20` — gpt-oss-20b on the research VM
+
+- **Graph:** `VL20` "vllm serve gpt-oss-20b, 127.0.0.1:8000, TP1, A6000"; `W20` "VM disk"; guide node `K15`.
+- **What:** a second upstream for the gateway: gpt-oss-20b served by vLLM on the RTX A6000 (48 GB, sm_86) attached to the research VM, for students who can't run the model locally ([README.md § Research VM](README.md#research-vm-gpt-oss-20b-on-the-rtx-a6000)).
+- **Does:** the same job as `VL` (§3.13) for the 20b model, without the tunnel, Slurm or walltime.
+- **Location:** the `CAMPUS` VM. vLLM on 127.0.0.1:8000; weights, image and tiktoken files on the VM's disk.
+- **Ownership:** SAA/ETS (VM, GPU attachment), Project (vLLM process, files).
+- **Processes:** `vllm serve` with the recipe's parser flags plus `--host 127.0.0.1 --port 8000 --api-key`. Container runtime not decided.
+- **State held:** model weights (13.76 GB), KV cache in GPU memory only.
+- **Invariants:** bound to loopback only; `/v1` needs the shared key `D8`; offline at serve time; no prompts logged (§7 invariants 1, 2, 5).
 
 ## 4. Components not in the graph (gaps)
 
@@ -897,6 +910,9 @@ Each object lists **Where** (nodes and edges), **Owner** and **Invariants**, the
 | `E18` | `FT --> G1` | decision | — | — | Preferred outcome |
 | `E19` | `FT -.-> G4` | decision | — | — | Fallback outcome |
 | `E20` | `G1 -- "sets --gpus / --constraint" --> SLURM` | decision → Slurm | the job script | `D14` resource lines | Must match the vLLM TP size |
+| `E21` | `FG == "loopback HTTP SSE, vLLM key" ==> VL20` | gateway → local vLLM | HTTP/1.1, loopback TCP 8000 | `D4` with `D8`; back: `D10`/`D12` | Same rules as `E6`; vLLM bound to 127.0.0.1 only |
+| `E22` | `VL20 -- "load at start, offline" --> W20` | vLLM ← VM disk | POSIX reads | gpt-oss-20b weights, image, `D19` | Offline at serve time |
+| `E23` | `HF -. "downloaded on the VM" .-> W20` | upstream → VM disk | HTTPS download | weights, image, `D19` | Done before serving; versions recorded |
 
 The Component-guide edges (`K1 → … → K10` and others) repeat the data path for the legend. They carry no data of their own.
 
@@ -927,7 +943,7 @@ Contradictions found while building this catalog, beyond those in [top-level-ana
 3. **`include_reasoning: false` is missing** from the G §8 sketch (repeated from top-level-analysis because it breaks invariant 4).
 4. **The vLLM key goes in as an argument** (`apptainer --env VLLM_API_KEY="$(cat …)"`) in the V §8 sketch and in `serve-qwen.sh`, against G §6. Use `export APPTAINERENV_VLLM_API_KEY="$(cat ~/.vllm_key)"` before `apptainer exec`, or `--env-file`. Not verified on testbox (unreachable while this was written).
 5. **`~/.vllm_key` lives on backed-up gpfs1 home** (ST). That's acceptable if the key is rotated per job, but it should be a deliberate choice.
-6. **Silk doesn't fit the diagram's campus box.** Silk apps can't run as their own listening service (S), so nginx, gunicorn and a persistent ssh tunnel can't be assumed there. The diagram as drawn assumes an ETS research VM.
+6. **Silk doesn't fit the diagram's campus box.** Silk apps can't run as their own listening service (S), so nginx, gunicorn and a persistent ssh tunnel can't be assumed there. Resolved: the campus box is the project's ETS research VM, which also hosts gpt-oss-20b on an RTX A6000 (`VL20`).
 7. **Edge `E8` hides a hop.** The compute node's sshd (`X6`) is where `pam_slurm_adopt`, forwarding policy and socket visibility are decided. It deserves its own box.
 
 ---

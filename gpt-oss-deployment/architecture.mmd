@@ -1,19 +1,22 @@
-%% Proposed deployment: fine-tuned gpt-oss-120b on VACC (vLLM) behind a Flask API-key gateway.
+%% Proposed deployment: Flask API-key gateway on an ETS research VM. Upstreams: gpt-oss-20b in vLLM on the
+%% VM's RTX A6000 (for students without room to run it locally), and a fine-tuned gpt-oss-120b on VACC.
 %% Source of truth for architecture.excalidraw. Facts and citations: README.md and the three notes.
 flowchart LR
   subgraph OUT["Outside"]
-    CL["API clients<br/>openai SDK, base_url=gateway"]
+    CL["API clients, e.g. students<br/>openai SDK, base_url=gateway"]
     HF["Hugging Face Hub<br/>Docker Hub (vllm-openai)"]
     APR["UVM approvals<br/>iso@ / vacchelp@ / saa@"]
   end
 
-  subgraph CAMPUS["UVM campus host: ETS research VM or Silk"]
+  subgraph CAMPUS["ETS research VM, RTX A6000 48 GB"]
     NG{{"nginx :443 TLS<br/>X-Accel-Buffering: no"}}
     GU["gunicorn 127.0.0.1:8080<br/>gthread or gevent workers"]
     FG["Flask gateway<br/>HMAC key check, allowlist,<br/>quotas, cache_salt, caps"]
     KS[("API key store<br/>HMAC-SHA256 hashes")]
     SEC[("secrets<br/>pepper, vLLM shared key")]
     TUN["ssh -N -L tunnel<br/>127.0.0.1:18000"]
+    VL20["vllm serve gpt-oss-20b<br/>127.0.0.1:8000, TP1, A6000<br/>Marlin MoE, Triton attn"]
+    W20[("VM disk<br/>gpt-oss-20b 13.8 GB,<br/>vLLM image, tiktoken")]
   end
 
   subgraph VACC["VACC"]
@@ -41,6 +44,9 @@ flowchart LR
   FG -- "lookup hash" --> KS
   FG -- "read" --> SEC
   FG == "HTTP+JSON SSE, vLLM key" ==> TUN
+  FG == "loopback HTTP SSE, vLLM key" ==> VL20
+  VL20 -- "load at start, offline" --> W20
+  HF -. "downloaded on the VM" .-> W20
   TUN == "ssh -J jump" ==> LOGIN
   LOGIN == "ssh -L to socket" ==> UDS
   UDS ==> VL
@@ -73,6 +79,7 @@ flowchart LR
     K12["LoRA adapter (our fine-tune)<br/>--enable-lora --lora-modules<br/>clients send model=catgpt"]
     K13["gpt-oss-120b base<br/>MXFP4 MoE, harmony format<br/>reasoning effort low-high"]
     K14[("GPFS /gpfs1/pi/PI<br/>weights, SIF, HF cache<br/>HF_HUB_OFFLINE=1 in job")]
+    K15["gpt-oss-20b on the VM<br/>21B total, 3.6B active<br/>MXFP4, fits 16 GB"]
     K1 --> K2 --> K3 --> K4 --> K6 --> K7 --> K10
     K4 --> K5
     K8 --> K9 --> K10
@@ -80,6 +87,7 @@ flowchart LR
     K12 --> K10
     K13 --> K10
     K14 --> K13
+    K15 --> K10
   end
 
   click K1 href "https://github.com/openai/openai-python"
@@ -96,6 +104,7 @@ flowchart LR
   click K12 href "https://docs.vllm.ai/en/v0.33.0/features/lora/"
   click K13 href "https://huggingface.co/openai/gpt-oss-120b"
   click K14 href "https://www.uvm.edu/vacc/docs/start_guide/data_and_storage/"
+  click K15 href "https://huggingface.co/openai/gpt-oss-20b"
 
   style OUT fill:#f1f3f5
   style CAMPUS fill:#e7f5ff
