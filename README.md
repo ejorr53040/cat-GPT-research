@@ -15,3 +15,12 @@ The part after the comma in that link is the room's encryption key. Anyone with 
 | [slurm/](slurm/README.md) | General Slurm reference pinned to 25.11.2 (VACC's version): commands, job scripts, GPUs, scheduling, accounting |
 
 Start with [gpt-oss-deployment/README.md](gpt-oss-deployment/README.md).
+
+## Deploying
+
+Everything that ships to production lives in [deploy/](deploy/); keep docs out of it. Branches: `dev` (CI) -> `staging` (deploys to testbox) -> `prod`, by PR with squash merge. After a merge to `prod`, publish `deploy/` as `main` of [VERSO-UVM/catgpt-orca](https://github.com/VERSO-UVM/catgpt-orca):
+
+```sh
+git fetch origin
+git push git@github.com:VERSO-UVM/catgpt-orca.git "$(git subtree split --prefix deploy origin/prod):refs/heads/main"
+```
