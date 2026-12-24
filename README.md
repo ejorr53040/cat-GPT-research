@@ -4,7 +4,7 @@ Research notes for cat-GPT: a fine-tuned gpt-oss-120b served with vLLM on UVM's 
 
 **Live notes (Excalidraw):** https://excalidraw.com/#room=e502e9292837b1627005,gKfhUyEqcwbmAt0t8KvyLw
 
-The part after the comma in that link is the room's encryption key. Anyone with the full link can view and edit the board, so keep this repo private.
+The part after the comma in that link is the room's encryption key.
 
 ## Contents
 

@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>cat-GPT mock chat</title>
+<style>
+  :root { color-scheme: light dark; --line: color-mix(in srgb, CanvasText 20%, Canvas); }
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 720px; height: 100dvh; margin: 0 auto; padding: 16px; box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; }
+  header, form { display: flex; gap: 8px; align-items: end; }
+  label { flex: 1; display: grid; gap: 4px; font-size: 14px; }
+  input, textarea, button { font: inherit; padding: 8px; border: 1px solid var(--line); border-radius: 6px; }
+  textarea { resize: vertical; }
+  #log { flex: 1; overflow-y: auto; border-block: 1px solid var(--line); }
+  #log p { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .user { font-weight: 600; }
+  details { font-size: 14px; }
+</style>
+
+<header>
+  <label>API key <input id="key" type="password" autocomplete="off"></label>
+  <button id="reset" type="button">New chat</button>
+</header>
+<main id="log" aria-label="Conversation"></main>
+<div id="status" role="status"></div>
+<form id="form">
+  <label>Message <textarea id="text" rows="3" required></textarea></label>
+  <button id="send">Send</button>
+  <button id="stop" type="button" disabled>Stop</button>
+</form>
+
+<script type="module">
+// Development stand-in for Jim's UI: one page, plain OpenAI chat API, nothing stored on a server.
+const $ = id => document.getElementById(id)
+let messages = [], abort
+
+$('key').value = sessionStorage.key ?? ''  // survives a reload, gone when the tab closes
+$('key').oninput = () => { sessionStorage.key = $('key').value }
+$('stop').onclick = () => abort.abort()
+$('reset').onclick = () => { abort?.abort(); messages = []; $('log').replaceChildren(); $('status').textContent = '' }
+$('text').onkeydown = e => {
+  if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (!$('send').disabled) $('form').requestSubmit() }
+}
+
+// Model output is only ever set as text, never as HTML.
+function add(tag, parent, cls = '') {
+  const el = document.createElement(tag)
+  el.className = cls
+  return parent.appendChild(el)
+}
+
+async function* events(body) {
+  let buf = ''
+  for await (const text of body.pipeThrough(new TextDecoderStream())) {
+    const lines = (buf + text).split('\n')
+    buf = lines.pop()
+    for (const line of lines) {
+      if (line.startsWith('data: {')) yield JSON.parse(line.slice(6))
+      if (line.startsWith('data: [DONE]')) return
+    }
+  }
+  throw new Error('The connection closed before the reply finished.')
+}
+
+$('form').onsubmit = async e => {
+  e.preventDefault()
+  const chat = messages, text = $('text').value, mine = abort = new AbortController()
+  const turn = add('section', $('log'))
+  add('p', turn, 'user').textContent = text
+  const thinking = add('details', turn), answer = add('p', turn)
+  thinking.hidden = true
+  add('summary', thinking).textContent = 'Reasoning'
+  const thought = add('p', thinking)
+  $('text').value = ''
+  $('send').disabled = true
+  $('stop').disabled = false
+  let status = 'Waiting for the model…'
+  $('status').textContent = status
+  turn.scrollIntoView({ block: 'end' })
+  try {
+    const res = await fetch('/v1/chat/completions', {
+      method: 'POST',
+      signal: mine.signal,
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + $('key').value.trim() },
+      body: JSON.stringify({ model: 'gpt-oss-20b', stream: true, messages: [...chat, { role: 'user', content: text }] }),
+    })
+    if (!res.ok) throw new Error({ 401: 'API key not accepted.', 429: 'Too many chats at once with this key. Wait for one to finish.', 502: 'The model server is not running.' }[res.status] ?? `Request failed (${res.status}).`)
+    status = ''
+    for await (const event of events(res.body)) {
+      if (event.error) throw new Error(event.error.message)
+      const choice = event.choices[0]
+      if (!choice) continue
+      const reasoning = choice.delta.reasoning_content ?? choice.delta.reasoning  // llama-server ?? vLLM
+      if (reasoning) { thinking.hidden = false; thought.append(reasoning) }
+      if (choice.delta.content) answer.append(choice.delta.content)
+      if (choice.finish_reason === 'length') status = 'Reply cut off at the token limit.'
+      $('status').textContent = status || 'Replying…'
+      $('log').scrollTop = $('log').scrollHeight
+    }
+  } catch (err) {
+    status = mine.signal.aborted ? 'Stopped.' : err.message
+  }
+  if (abort !== mine || chat !== messages) status = ''  // "New chat" was pressed during the reply
+  // A turn with no answer is not sent again as history; its text goes back in the box to retry.
+  else if (answer.textContent) chat.push({ role: 'user', content: text }, { role: 'assistant', content: answer.textContent })
+  else $('text').value ||= text
+  $('status').textContent = status
+  $('send').disabled = false
+  $('stop').disabled = true
+}
+</script>
+</html>
