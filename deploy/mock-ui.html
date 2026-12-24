@@ -83,7 +83,7 @@ $('form').onsubmit = async e => {
       headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + $('key').value.trim() },
       body: JSON.stringify({ model: 'gpt-oss-20b', stream: true, messages: [...chat, { role: 'user', content: text }] }),
     })
-    if (!res.ok) throw new Error({ 401: 'API key not accepted.', 502: 'The model server is not running.' }[res.status] ?? `Request failed (${res.status}).`)
+    if (!res.ok) throw new Error({ 401: 'API key not accepted.', 429: 'Too many chats at once with this key. Wait for one to finish.', 502: 'The model server is not running.' }[res.status] ?? `Request failed (${res.status}).`)
     status = ''
     for await (const event of events(res.body)) {
       if (event.error) throw new Error(event.error.message)

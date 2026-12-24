@@ -32,4 +32,8 @@ done < <(auth "$KEY" -N "$URL/v1/chat/completions" --json "$CHAT")
 check "stream finishes" "data: [DONE]" "$last"
 check "stream is not buffered ($spaced of $chunks chunks spaced out)" yes "$( ((chunks > 20 && spaced * 2 > chunks)) && echo yes || echo no)"
 
+# Three chats at once on one key. Fails if someone else is using the same key right now.
+codes=$(for _ in 1 2 3; do echo "$(status "$KEY" "$URL/v1/chat/completions" --json "$CHAT")" & done; wait)
+check "third chat at once is refused" "200 200 429" "$(sort <<<"$codes" | xargs)"
+
 ((fails == 0)) || { echo "$fails failed"; exit 1; }
